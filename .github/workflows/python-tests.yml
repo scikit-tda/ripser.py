@@ -31,27 +31,36 @@ jobs:
           args: "check"
 
   test:
+    # Python 3.15 is a pre-release; don't fail the workflow if upstream
+    # dependencies (numpy, scipy, scikit-learn, ...) aren't ready for it yet.
+    continue-on-error: ${{ matrix.python-version == '3.15' }}
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
         os: ["ubuntu-latest", "macos-latest", "macos-14"]
     runs-on: ${{ matrix.os }}
 
     steps:
       - uses: actions/checkout@v7
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7
+
+      # Use Astral's python-build-standalone interpreters via uv. Unlike
+      # actions/setup-python, these are still available for EOL versions
+      # (3.8, 3.9) on current runner images, as well as pre-releases.
+      - name: Set up uv with Python ${{ matrix.python-version }}
+        uses: astral-sh/setup-uv@v7
         with:
           python-version: ${{ matrix.python-version }}
+          activate-environment: true
+
       - name: Install dependencies
         run: |
-          git clone https://github.com/martinus/robin-hood-hashing ripser/robinhood
-          python -m pip install --upgrade pip
-          pip install flake8 pytest-cov Cython
-          pip install -e ".[testing]"
+          git clone https://github.com/martinus/robin-hood-hashing robinhood
+          uv pip install -e ".[testing]"
 
       - name: Test with pytest
         run: |
+          python --version
           pytest --cov-report=xml --cov-report=term --cov=src/ripser
 
       - name: Upload coverage results
@@ -85,7 +94,7 @@ jobs:
         shell: bash -l {0}
         run: |
           conda install numpy scipy scikit-learn matplotlib pytest cython
-          git clone https://github.com/martinus/robin-hood-hashing ripser/robinhood
+          git clone https://github.com/martinus/robin-hood-hashing robinhood
 
       - name: Install ripser with pip in conda environment
         shell: bash -l {0}
@@ -116,7 +125,7 @@ jobs:
         run: |
           echo -e "[build]\ncompiler=msvc\n" >> setup.cfg
           conda install git numpy pandas scipy matplotlib pytest cython
-          git clone https://github.com/martinus/robin-hood-hashing ripser/robinhood
+          git clone https://github.com/martinus/robin-hood-hashing robinhood
           python -m pip install .
       - name: Test with pytest
         shell: bash -l {0}
