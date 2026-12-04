@@ -7,12 +7,15 @@ A case can reuse another case's input (``"input"`` in its meta). It is created
 by ``python -m tests.generate_reference_outputs``. Only regenerate it when an
 output change is intended and has been checked.
 
-Inputs are stored as float32 distance matrices (the precision the C++ core
+Inputs are stored as float32 distance matrices (since this is the precision the C++ core
 works in), so results don't depend on platform-specific distance computations.
 """
 
+from __future__ import annotations
+
 import json
 from pathlib import Path
+from typing import Any, Literal
 
 import numpy as np
 import pytest
@@ -23,8 +26,13 @@ from ripser import lower_star_img, ripser
 
 REFERENCE_FILE = Path(__file__).parent / "data" / "reference_outputs.npz"
 
+# How a case's input is stored: a condensed distance matrix (with an optional
+# diagonal of vertex births), a COO sparse distance matrix, or an image.
 
-def build_input(data, name, kind):
+
+def build_input(
+    data: dict[str, np.ndarray], name: str, kind: str
+) -> np.ndarray | sparse.coo_matrix:
     """Rebuild a case's input from the arrays stored in the reference file."""
     if kind == "dm":
         D = squareform(data[f"{name}/condensed"].astype(np.float64))
@@ -45,7 +53,9 @@ def build_input(data, name, kind):
     raise ValueError(f"unknown case kind {kind!r}")
 
 
-def run_case(X, kind, kwargs):
+def run_case(
+    X: np.ndarray | sparse.coo_matrix, kind: str, kwargs: dict[str, Any]
+) -> dict[str, np.ndarray]:
     """Run ripser.py on one case and return its results in canonical form."""
     if kind == "img":
         return {"dgm0": np.asarray(lower_star_img(X), dtype=np.float64)}
@@ -67,17 +77,18 @@ def run_case(X, kind, kwargs):
     return out
 
 
-def canonicalize(dgm, cocycles):
+def canonicalize(
+    dgm: np.ndarray, cocycles: list[np.ndarray]
+) -> tuple[np.ndarray, list[np.ndarray]]:
     """
     Put a diagram (and its parallel list of cocycles, if any) in a canonical
     order, so a change in output order doesn't make the comparison fail.
 
-    Each cocycle's rows are sorted; diagram points are then sorted by
+    Each cocycle's rows are sorted. Diagram points are then sorted by
     (birth, death, cocycle), keeping every cocycle paired with its PD point.
     """
     if len(cocycles) == 0:
-        order = np.lexsort((dgm[:, 1], dgm[:, 0])) if len(dgm) else []
-        return dgm[order], []
+        return dgm[np.lexsort((dgm[:, 1], dgm[:, 0]))], []
 
     assert len(cocycles) == len(dgm), "cocycles should parallel the diagram"
     sorted_cocycles = [c[np.lexsort(c.T[::-1])] for c in cocycles]
@@ -99,7 +110,7 @@ def load_cases():
 
 
 @pytest.mark.parametrize("name,meta", load_cases())
-def test_matches_reference(name, meta):
+def test_matches_reference(name: str, meta: dict[str, Any]) -> None:
     with np.load(REFERENCE_FILE) as data:
         X = build_input(data, meta.get("input", name), meta["kind"])
         expected = {
@@ -125,7 +136,7 @@ def test_matches_reference(name, meta):
             )
 
 
-def test_reference_file_exists():
+def test_reference_file_exists() -> None:
     assert REFERENCE_FILE.exists(), (
         f"{REFERENCE_FILE} is missing; run `python -m tests.generate_reference_outputs`"
     )
