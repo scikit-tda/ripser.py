@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Mapping
 
 import numpy as np
 import pytest
@@ -31,7 +31,7 @@ REFERENCE_FILE = Path(__file__).parent / "data" / "reference_outputs.npz"
 
 
 def build_input(
-    data: dict[str, np.ndarray], name: str, kind: str
+    data: Mapping[str, np.ndarray], name: str, kind: str
 ) -> np.ndarray | sparse.coo_matrix:
     """Rebuild a case's input from the arrays stored in the reference file."""
     if kind == "dm":
