@@ -81,6 +81,67 @@ class TestParams:
             "This is a vacuous assertion, we only care that the above operations did not throw errors"
         )
 
+    @pytest.mark.parametrize("coeff", [131, 191, 251])
+    def test_large_coeff(self, coeff):
+        # Coefficients of 128 and up used to overflow the C++ code's 8-bit
+        # signed field and crash. This point cloud has no torsion, so
+        # every prime gives the same diagrams.
+        data = np.random.default_rng(0).random((60, 3))
+        expected = ripser(data, maxdim=2, coeff=3)["dgms"]
+        dgms = ripser(data, maxdim=2, coeff=coeff)["dgms"]
+        for dgm, exp in zip(dgms, expected):
+            np.testing.assert_array_equal(dgm, exp)
+
+    @pytest.mark.parametrize("coeff", [131, 251])
+    def test_large_coeff_cocycles(self, coeff):
+        # A noisy annulus: its cocycles have coefficients of coeff - 1, which
+        # the old 8-bit signed field couldn't hold.
+        rng = np.random.default_rng(0)
+        t = rng.uniform(0, 2 * np.pi, 60)
+        r = rng.uniform(0.8, 1.2, 60)
+        data = np.c_[r * np.cos(t), r * np.sin(t)]
+        res = ripser(data, coeff=coeff, do_cocycles=True)
+
+        # Written as signed values, the cocycles match those for coeff=3.
+        def signed(cocycle, p):
+            cocycle = cocycle.copy()
+            cocycle[:, 2] = np.where(
+                cocycle[:, 2] > p // 2, cocycle[:, 2] - p, cocycle[:, 2]
+            )
+            return cocycle
+
+        res3 = ripser(data, coeff=3, do_cocycles=True)
+        assert len(res["cocycles"][1]) == len(res3["cocycles"][1])
+        for cocycle, cocycle3 in zip(res["cocycles"][1], res3["cocycles"][1]):
+            np.testing.assert_array_equal(signed(cocycle, coeff), signed(cocycle3, 3))
+
+        # The longest bar's cocycle has zero coboundary, mod coeff, on every
+        # triangle in the filtration before the bar dies.
+        D = pairwise_distances(data)
+        longest = np.argmax(res["dgms"][1][:, 1] - res["dgms"][1][:, 0])
+        death = res["dgms"][1][longest, 1]
+        values = {}
+        for i, j, v in res["cocycles"][1][longest]:
+            values[(i, j)] = v
+            values[(j, i)] = -v
+        n_checked = 0
+        for a, b, c in itertools.combinations(range(len(data)), 3):
+            if max(D[a, b], D[a, c], D[b, c]) < death:
+                coboundary = (
+                    values.get((b, c), 0)
+                    - values.get((a, c), 0)
+                    + values.get((a, b), 0)
+                )
+                assert coboundary % coeff == 0
+                n_checked += 1
+        assert n_checked > 1000
+
+    @pytest.mark.parametrize("coeff", [0, 1, 4, 9, 256, 257, 2.0, True, "3"])
+    def test_invalid_coeff(self, coeff):
+        data = np.random.random((10, 2))
+        with pytest.raises(ValueError, match="coeff must be a prime"):
+            ripser(data, coeff=coeff)
+
     def test_maxdim(self):
         np.random.seed(3100)
         data = np.random.random((100, 3))
