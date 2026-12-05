@@ -598,11 +598,14 @@ public:
                                         index_t n, OutputIterator out) const
     {
         --n;
-        for (index_t k = dim + 1; k > 0; --k) {
+        for (index_t k = dim + 1; k > 1; --k) {
             n = get_max_vertex(idx, k, n);
             *out++ = n;
             idx -= binomial_coeff(n, k);
         }
+        // For k = 1 the remaining index is the last vertex itself
+        // (binomial(v, 1) = v), so skip the search (upstream 9c6d3a5).
+        *out++ = idx;
         return out;
     }
 
