@@ -28,7 +28,7 @@ def noisy_circle(rng, n, noise=0.1):
 def torus(rng, n, R=2.0, r=1.0):
     u, v = rng.uniform(0, 2 * np.pi, (2, n))
     return np.c_[
-        (R + r * np.cos(v)) * np.cos(u), (R + r * np.sin(v)) * np.sin(u), r * np.sin(v)
+        (R + r * np.cos(v)) * np.cos(u), (R + r * np.cos(v)) * np.sin(u), r * np.sin(v)
     ]
 
 
