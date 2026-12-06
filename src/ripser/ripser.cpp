@@ -625,13 +625,12 @@ public:
         std::chrono::steady_clock::time_point next =
             std::chrono::steady_clock::now() + time_step;
 #endif
-        --dim;
         columns_to_reduce.clear();
         std::vector<diameter_index_t> next_simplices;
 
         for (diameter_index_t& simplex : simplices) {
             simplex_coboundary_enumerator cofacets(diameter_entry_t(simplex, 1),
-                                                   dim, *this);
+                                                   dim - 1, *this);
 
             while (cofacets.has_next(false)) {
 #ifdef INDICATE_PROGRESS
@@ -646,7 +645,7 @@ public:
 #endif
                 auto cofacet = cofacets.next();
                 if (get_diameter(cofacet) <= threshold) {
-                    if (dim != dim_max)
+                    if (dim < dim_max)
                         next_simplices.push_back(
                             {get_diameter(cofacet), get_index(cofacet)});
 
@@ -658,7 +657,8 @@ public:
             }
         }
 
-        simplices.swap(next_simplices);
+        if (dim < dim_max)
+            simplices.swap(next_simplices);
 
 #ifdef INDICATE_PROGRESS
         std::cerr << clear_line << "sorting " << columns_to_reduce.size()
