@@ -235,6 +235,11 @@ struct diameter_entry_t : std::pair<value_t, entry_t> {
                            make_entry(get_index(_diameter_index), _coefficient))
     {
     }
+    diameter_entry_t(const diameter_index_t& _diameter_index)
+        : diameter_entry_t(get_diameter(_diameter_index),
+                           make_entry(get_index(_diameter_index), 0))
+    {
+    }
     diameter_entry_t(const index_t& _index) : diameter_entry_t(0, _index, 0) {}
 };
 
@@ -386,6 +391,22 @@ struct sparse_distance_matrix {
             std::sort(neighbors[i].begin(), neighbors[i].end());
     }
 
+    // Random access by binary search in the sorted neighbors (upstream
+    // 3e5137e). Unlike upstream, compare indices only: upstream searches for
+    // {j, 0}, which misses an entry for j with a negative diameter, and
+    // ours can have those (lower-star filtrations of negative values).
+    value_t operator()(const index_t i, const index_t j) const
+    {
+        auto neighbor = std::lower_bound(
+            neighbors[i].begin(), neighbors[i].end(), j,
+            [](const index_diameter_t& a, const index_t b) {
+                return get_index(a) < b;
+            });
+        return (neighbor != neighbors[i].end() && get_index(*neighbor) == j)
+                   ? get_diameter(*neighbor)
+                   : std::numeric_limits<value_t>::infinity();
+    }
+
     size_t size() const { return neighbors.size(); }
 };
 
@@ -527,6 +548,7 @@ class ripser
     const binomial_coeff_table binomial_coeff;
     const std::vector<coefficient_t> multiplicative_inverse;
     mutable std::vector<diameter_entry_t> cofacet_entries;
+    mutable std::vector<index_t> vertices;
     // If this flag is off, don't extract the representative cocycles to save
     // time
     const int do_cocycles;
@@ -565,6 +587,8 @@ public:
     {
         init_cofacets.reset(new simplex_coboundary_enumerator(*this));
         add_cofacets.reset(new simplex_coboundary_enumerator(*this));
+        pivot_cofacets.reset(new simplex_coboundary_enumerator(*this));
+        pivot_facets.reset(new simplex_boundary_enumerator(*this));
     }
 
     void copy_results(ripserResults& res)
@@ -616,14 +640,141 @@ public:
         return out;
     }
 
+    value_t compute_diameter(const index_t index, const index_t dim) const
+    {
+        value_t diam = -std::numeric_limits<value_t>::infinity();
+
+        vertices.resize(dim + 1);
+        get_simplex_vertices(index, dim, dist.size(), vertices.rbegin());
+
+        for (index_t i = 0; i <= dim; ++i)
+            for (index_t j = 0; j < i; ++j) {
+                diam = std::max(diam, dist(vertices[i], vertices[j]));
+            }
+        return diam;
+    }
+
     class simplex_coboundary_enumerator;
+
+    class simplex_boundary_enumerator
+    {
+    private:
+        index_t idx_below, idx_above, j, k;
+        diameter_entry_t simplex;
+        index_t dim;
+        const coefficient_t modulus;
+        const binomial_coeff_table& binomial_coeff;
+        const ripser& parent;
+
+    public:
+        simplex_boundary_enumerator(const ripser& _parent)
+            : modulus(_parent.modulus), binomial_coeff(_parent.binomial_coeff),
+              parent(_parent)
+        {
+        }
+
+        void set_simplex(const diameter_entry_t _simplex, const index_t _dim)
+        {
+            idx_below = get_index(_simplex);
+            idx_above = 0;
+            j = parent.n - 1;
+            k = _dim;
+            simplex = _simplex;
+            dim = _dim;
+        }
+
+        bool has_next() { return (k >= 0); }
+
+        diameter_entry_t next()
+        {
+            j = parent.get_max_vertex(idx_below, k + 1, j);
+
+            index_t face_index =
+                idx_above - binomial_coeff(j, k + 1) + idx_below;
+
+            value_t face_diameter =
+                parent.compute_diameter(face_index, dim - 1);
+
+            coefficient_t face_coefficient =
+                (k & 1 ? -1 + modulus : 1) * get_coefficient(simplex) % modulus;
+
+            idx_below -= binomial_coeff(j, k + 1);
+            idx_above += binomial_coeff(j, k);
+
+            --k;
+
+            return diameter_entry_t(face_diameter, face_index,
+                                    face_coefficient);
+        }
+    };
 
     // Enumerators reused across calls, so that their buffers are allocated
     // only once. Upstream makes these function-local statics instead, which
     // would stay bound to the first ripser object created, while ripser.py
     // creates one per call. Each user needs its own, as they can be in use
     // at the same time.
-    std::unique_ptr<simplex_coboundary_enumerator> init_cofacets, add_cofacets;
+    std::unique_ptr<simplex_coboundary_enumerator> init_cofacets, add_cofacets,
+        pivot_cofacets;
+    std::unique_ptr<simplex_boundary_enumerator> pivot_facets;
+
+    // Zero-apparent pairs (upstream v1.2): a simplex and its cofacet of the
+    // same diameter, where the cofacet is the oldest cofacet of the simplex
+    // and the simplex is the youngest facet of the cofacet. They form a
+    // persistence pair of zero length, so their columns need no reduction.
+    diameter_entry_t get_zero_pivot_facet(const diameter_entry_t simplex,
+                                          const index_t dim)
+    {
+        simplex_boundary_enumerator& facets = *pivot_facets;
+        facets.set_simplex(simplex, dim);
+        while (facets.has_next()) {
+            diameter_entry_t facet = facets.next();
+            if (get_diameter(facet) == get_diameter(simplex))
+                return facet;
+        }
+        return diameter_entry_t(-1);
+    }
+
+    diameter_entry_t get_zero_pivot_cofacet(const diameter_entry_t simplex,
+                                            const index_t dim)
+    {
+        simplex_coboundary_enumerator& cofacets = *pivot_cofacets;
+        cofacets.set_simplex(simplex, dim);
+        while (cofacets.has_next()) {
+            diameter_entry_t cofacet = cofacets.next();
+            if (get_diameter(cofacet) == get_diameter(simplex))
+                return cofacet;
+        }
+        return diameter_entry_t(-1);
+    }
+
+    diameter_entry_t get_zero_apparent_facet(const diameter_entry_t simplex,
+                                             const index_t dim)
+    {
+        diameter_entry_t facet = get_zero_pivot_facet(simplex, dim);
+        return ((get_index(facet) != -1) &&
+                (get_index(get_zero_pivot_cofacet(facet, dim - 1)) ==
+                 get_index(simplex)))
+                   ? facet
+                   : diameter_entry_t(-1);
+    }
+
+    diameter_entry_t get_zero_apparent_cofacet(const diameter_entry_t simplex,
+                                               const index_t dim)
+    {
+        diameter_entry_t cofacet = get_zero_pivot_cofacet(simplex, dim);
+        return ((get_index(cofacet) != -1) &&
+                (get_index(get_zero_pivot_facet(cofacet, dim + 1)) ==
+                 get_index(simplex)))
+                   ? cofacet
+                   : diameter_entry_t(-1);
+    }
+
+    bool is_in_zero_apparent_pair(const diameter_entry_t simplex,
+                                  const index_t dim)
+    {
+        return (get_index(get_zero_apparent_cofacet(simplex, dim)) != -1) ||
+               (get_index(get_zero_apparent_facet(simplex, dim)) != -1);
+    }
 
     void
     assemble_columns_to_reduce(std::vector<diameter_index_t>& simplices,
@@ -660,8 +811,9 @@ public:
                         next_simplices.push_back(
                             {get_diameter(cofacet), get_index(cofacet)});
 
-                    if (pivot_column_index.find(get_entry(cofacet)) ==
-                        pivot_column_index.end())
+                    if (!is_in_zero_apparent_pair(cofacet, dim) &&
+                        (pivot_column_index.find(get_entry(cofacet)) ==
+                         pivot_column_index.end()))
                         columns_to_reduce.push_back(
                             {get_diameter(cofacet), get_index(cofacet)});
                 }
@@ -715,7 +867,8 @@ public:
                     births_and_deaths_by_dim[0].push_back(death);
                 }
                 dset.link(u, v);
-            } else
+            } else if ((dim_max > 0) &&
+                       (get_index(get_zero_apparent_cofacet(e, 1)) == -1))
                 columns_to_reduce.push_back(e);
         }
         std::reverse(columns_to_reduce.begin(), columns_to_reduce.end());
@@ -782,8 +935,10 @@ public:
                 cofacet_entries.push_back(cofacet);
                 if (check_for_emergent_pair &&
                     (get_diameter(simplex) == get_diameter(cofacet))) {
-                    if (pivot_column_index.find(get_entry(cofacet)) ==
-                        pivot_column_index.end())
+                    if ((pivot_column_index.find(get_entry(cofacet)) ==
+                         pivot_column_index.end()) &&
+                        (get_index(get_zero_apparent_facet(cofacet, dim + 1)) ==
+                         -1))
                         return cofacet;
                     check_for_emergent_pair = false;
                 }
@@ -881,8 +1036,9 @@ public:
 
             working_reduction_column.push(column_to_reduce);
 
-            diameter_entry_t pivot = init_coboundary_and_get_pivot(
-                column_to_reduce, working_coboundary, dim, pivot_column_index);
+            diameter_entry_t e, pivot = init_coboundary_and_get_pivot(
+                                    column_to_reduce, working_coboundary, dim,
+                                    pivot_column_index);
 
             while (true) {
 #ifdef INDICATE_PROGRESS
@@ -911,6 +1067,17 @@ public:
                                        index_column_to_add, factor, dim,
                                        working_reduction_column,
                                        working_coboundary);
+
+                        pivot = get_pivot(working_coboundary);
+                    } else if (get_index(e = get_zero_apparent_facet(
+                                             pivot, dim + 1)) != -1) {
+                        // The pivot is the cofacet in a zero-apparent pair,
+                        // whose column was skipped. That column is just the
+                        // facet's coboundary, so add that instead.
+                        set_coefficient(e, modulus - get_coefficient(e));
+
+                        add_simplex_coboundary(e, dim, working_reduction_column,
+                                               working_coboundary);
 
                         pivot = get_pivot(working_coboundary);
                     } else {
