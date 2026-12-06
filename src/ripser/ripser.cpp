@@ -102,29 +102,32 @@ void check_overflow(index_t i)
 
 class binomial_coeff_table
 {
-    /* Using flatten matrix */
+    /* Flattened (k + 1) x (n + 1) table, stored k-major: binomial(n, k) is at
+       B[k * stride + n]. The binary search in get_max_vertex looks up many n
+       for one k, which then reads contiguous memory (upstream 3a8fc31). */
     std::vector<index_t> B;
-    size_t offset;
+    size_t stride;
 
 public:
-    binomial_coeff_table(index_t n, index_t k) : B((n + 1) * (k + 1))
+    binomial_coeff_table(index_t n, index_t k)
+        : B((n + 1) * (k + 1)), stride(n + 1)
     {
-        offset = k + 1;
         for (index_t i = 0; i <= n; ++i) {
-            B[i * offset] = 1;
+            B[i] = 1;  // binomial(i, 0)
             for (index_t j = 1; j < std::min(i, k + 1); ++j)
-                B[i * offset + j] =
-                    B[(i - 1) * offset + j - 1] + B[(i - 1) * offset + j];
+                B[j * stride + i] =
+                    B[(j - 1) * stride + i - 1] + B[j * stride + i - 1];
             if (i <= k)
-                B[i * offset + i] = 1;
-            check_overflow(B[i * offset + std::min(i >> 1, k)]);
+                B[i * stride + i] = 1;
+            check_overflow(B[std::min(i >> 1, k) * stride + i]);
         }
     }
 
     index_t operator()(index_t n, index_t k) const
     {
-        assert(n < (B.size() / offset) && k < offset && n >= k - 1);
-        return B[n * offset + k];
+        assert(k < index_t(B.size() / stride) && n < index_t(stride) &&
+               n >= k - 1);
+        return B[k * stride + n];
     }
 };
 
@@ -598,11 +601,14 @@ public:
                                         index_t n, OutputIterator out) const
     {
         --n;
-        for (index_t k = dim + 1; k > 0; --k) {
+        for (index_t k = dim + 1; k > 1; --k) {
             n = get_max_vertex(idx, k, n);
             *out++ = n;
             idx -= binomial_coeff(n, k);
         }
+        // For k = 1 the remaining index is the last vertex itself
+        // (binomial(v, 1) = v), so skip the search (upstream 9c6d3a5).
+        *out++ = idx;
         return out;
     }
 
