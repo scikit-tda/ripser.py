@@ -82,9 +82,10 @@ typedef int16_t coefficient_t;
 
 static const size_t num_coefficient_bits = 8;
 
-// 1L on windows is ALWAYS 32 bits, when on unix systems is pointer size
+// Shift an index_t, not 1l or uintptr_t(1): those are 32 bits on Windows and
+// on 32-bit platforms respectively, so the shift would overflow there.
 static const index_t max_simplex_index =
-    (uintptr_t(1) << (8 * sizeof(index_t) - 1 - num_coefficient_bits)) - 1;
+    (index_t(1) << (8 * sizeof(index_t) - 1 - num_coefficient_bits)) - 1;
 
 void check_overflow(index_t i)
 {
