@@ -1,0 +1,101 @@
+# Benchmarks
+
+Timing benchmarks for ripser.py, using
+[pytest-benchmark](https://pytest-benchmark.readthedocs.io). They time
+whichever `ripser` is installed, so rebuild after changing the C++ or Cython
+code.
+
+    uv pip install -e ".[benchmarking]"
+    pytest benchmarks/bench_ripser.py
+
+The file isn't named `test_*.py`, so `pytest` run (and CI) skips it.
+Pass the path explicitly like above. A full run takes about a minute. Add
+`-k "not big"` to skip the two slowest cases.
+
+The inputs come from fixed seed in the benchmark code so that every build is timed on the same data.
+
+## Build with robinhood
+
+The PyPI wheels are built with the
+[robinhood](https://github.com/martinus/robin-hood-hashing) hash map, which
+makes ripser.py about 20% faster. Benchmark the same way:
+
+    git clone --depth 1 https://github.com/martinus/robin-hood-hashing robinhood
+    uv pip install -e ".[benchmarking]" --reinstall-package ripser --no-cache
+
+`--no-cache` matters. uv doesn't know about the `robinhood/` folder, so
+without it uv can silently reuse an earlier build that doesn't have
+robinhood. To check which one you have:
+
+    nm -C src/pyRipser*.so | grep -c robin_hood    # 0 means no robinhood
+
+## Comparing two builds
+
+Results are only comparable when they come from the same machine in the same
+session, with the same robinhood setting. Save a run on each build, then
+compare:
+
+    # on the baseline build
+    pytest benchmarks/bench_ripser.py --benchmark-save=baseline
+
+    # rebuild with your change, then
+    pytest benchmarks/bench_ripser.py --benchmark-save=change --benchmark-compare
+
+`--benchmark-compare` with no value compares against the latest saved run.
+Pass a run number (`--benchmark-compare=0001`) to pick a different one. Saved
+runs go in `.benchmarks/` (git-ignored). To compare saved runs again later:
+
+    pytest-benchmark compare 0001 0002 --columns=min,median,stddev
+
+### Against a release
+
+The quick way is to install the PyPI wheel in a second venv and run from the
+repository root. The `ripser` package lives under `src/`, so the installed
+release is the one imported:
+
+    uv venv /tmp/ripser-release
+    VIRTUAL_ENV=/tmp/ripser-release uv pip install ripser==0.6.15 pytest-benchmark
+    /tmp/ripser-release/bin/pytest benchmarks/bench_ripser.py --benchmark-compare
+
+Compared with a local robinhood build, the wheel is within a few percent. The
+rest comes from the compiler: CI builds with GCC 14 in a manylinux image, and
+a local build uses your system compiler and its defaults. Don't use
+`--no-binary ripser`. The sdist doesn't include robinhood, so building from
+it is about 20% slower.
+
+For a precise comparison, build the release from its tag with the same
+compiler and robinhood:
+
+    git worktree add /tmp/ripser-0.6.15 v0.6.15
+    cp -r robinhood /tmp/ripser-0.6.15/
+    VIRTUAL_ENV=/tmp/ripser-release uv pip install --no-cache /tmp/ripser-0.6.15
+    git worktree remove /tmp/ripser-0.6.15
+
+## Results from the upstream sync
+
+Step 3 (faster vertex enumeration and the k-major binomial table) against
+0.6.15 built from its tag, both with robinhood, GCC 15, back to back on one
+machine (min time):
+
+| Case                          | 0.6.15    | Step 3    | Change |
+| ----------------------------- | --------- | --------- | ------ |
+| `random3d_n250_maxdim2`       | 730.4 ms  | 705.0 ms  | −3.5%  |
+| `torus_n500_maxdim1`          | 181.9 ms  | 176.3 ms  | −3.1%  |
+| `torus_n500_maxdim1_cocycles` | 184.4 ms  | 174.7 ms  | −5.3%  |
+| `sparse_n5000_maxdim1`        | 170.2 ms  | 148.6 ms  | −12.7% |
+| `torus_n120_maxdim3_thresh`   | 31.8 ms   | 29.5 ms   | −7.1%  |
+| `big_random3d_n400_maxdim2`   | 3277.5 ms | 3068.7 ms | −6.4%  |
+| `big_random4d_n100_maxdim3`   | 408.4 ms  | 389.4 ms  | −4.6%  |
+
+Earlier runs, from the standalone scripts on the same inputs, built
+**without** robinhood. Min of 7 runs (min of 3 for the `big_` cases):
+
+| Case                          | Before step 3 | Vertex enumeration | + binomial table |
+| ----------------------------- | ------------- | ------------------ | ---------------- |
+| `random3d_n250_maxdim2`       | 0.951 s       | 0.937 s            | 0.938 s          |
+| `torus_n500_maxdim1`          | 0.192 s       | 0.182 s            | 0.182 s          |
+| `torus_n500_maxdim1_cocycles` | 0.194 s       | 0.183 s            | 0.183 s          |
+| `sparse_n5000_maxdim1`        | 0.182 s       | 0.166 s            | 0.165 s          |
+| `torus_n120_maxdim3_thresh`   | 0.036 s       | 0.033 s            | 0.033 s          |
+| `big_random3d_n400_maxdim2`   |               | 4.41 s             | 4.41 s           |
+| `big_random4d_n100_maxdim3`   |               | 0.50 s             | 0.50 s           |

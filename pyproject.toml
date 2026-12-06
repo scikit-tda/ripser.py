@@ -43,6 +43,8 @@ keywords = [
 [project.optional-dependencies]
 testing = ["pytest", "pytest-cov"]
 
+benchmarking = ["pytest", "pytest-benchmark"]
+
 docs = ["sktda_docs_config", "sphinx<8.2.0",  "jupyter", "pillow"]
 
 ruff = ["ruff<0.12.0"]
