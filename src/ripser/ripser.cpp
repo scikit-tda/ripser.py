@@ -49,6 +49,7 @@ derivative works thereof, in binary and source code form.
 #include <iostream>
 #include <iterator>
 #include <limits>
+#include <memory>
 #include <numeric>
 #include <queue>
 #include <sstream>
@@ -341,11 +342,6 @@ struct sparse_distance_matrix {
     std::vector<value_t> vertex_births;
     index_t num_edges;
 
-    mutable std::vector<std::vector<index_diameter_t>::const_reverse_iterator>
-        neighbor_it;
-    mutable std::vector<std::vector<index_diameter_t>::const_reverse_iterator>
-        neighbor_end;
-
     sparse_distance_matrix(
         std::vector<std::vector<index_diameter_t>>&& _neighbors,
         index_t _num_edges)
@@ -567,6 +563,8 @@ public:
           multiplicative_inverse(multiplicative_inverse_vector(_modulus)),
           do_cocycles(_do_cocycles)
     {
+        init_cofacets.reset(new simplex_coboundary_enumerator(*this));
+        add_cofacets.reset(new simplex_coboundary_enumerator(*this));
     }
 
     void copy_results(ripserResults& res)
@@ -620,6 +618,13 @@ public:
 
     class simplex_coboundary_enumerator;
 
+    // Enumerators reused across calls, so that their buffers are allocated
+    // only once. Upstream makes these function-local statics instead, which
+    // would stay bound to the first ripser object created, while ripser.py
+    // creates one per call. Each user needs its own, as they can be in use
+    // at the same time.
+    std::unique_ptr<simplex_coboundary_enumerator> init_cofacets, add_cofacets;
+
     void
     assemble_columns_to_reduce(std::vector<diameter_index_t>& simplices,
                                std::vector<diameter_index_t>& columns_to_reduce,
@@ -633,9 +638,10 @@ public:
         columns_to_reduce.clear();
         std::vector<diameter_index_t> next_simplices;
 
+        simplex_coboundary_enumerator cofacets(*this);
+
         for (diameter_index_t& simplex : simplices) {
-            simplex_coboundary_enumerator cofacets(diameter_entry_t(simplex, 1),
-                                                   dim - 1, *this);
+            cofacets.set_simplex(diameter_entry_t(simplex, 1), dim - 1);
 
             while (cofacets.has_next(false)) {
 #ifdef INDICATE_PROGRESS
@@ -768,7 +774,8 @@ public:
     {
         bool check_for_emergent_pair = true;
         cofacet_entries.clear();
-        simplex_coboundary_enumerator cofacets(simplex, dim, *this);
+        simplex_coboundary_enumerator& cofacets = *init_cofacets;
+        cofacets.set_simplex(simplex, dim);
         while (cofacets.has_next()) {
             diameter_entry_t cofacet = cofacets.next();
             if (get_diameter(cofacet) <= threshold) {
@@ -794,7 +801,8 @@ public:
                                 Column& working_coboundary)
     {
         working_reduction_column.push(simplex);
-        simplex_coboundary_enumerator cofacets(simplex, dim, *this);
+        simplex_coboundary_enumerator& cofacets = *add_cofacets;
+        cofacets.set_simplex(simplex, dim);
         while (cofacets.has_next()) {
             diameter_entry_t cofacet = cofacets.next();
             if (get_diameter(cofacet) <= threshold)
@@ -994,45 +1002,53 @@ template <>
 class ripser<compressed_lower_distance_matrix>::simplex_coboundary_enumerator
 {
 private:
-    index_t idx_below, idx_above, v, k;
+    index_t idx_below, idx_above, j, k;
     std::vector<index_t> vertices;
-    const diameter_entry_t simplex;
+    diameter_entry_t simplex;
     const coefficient_t modulus;
     const compressed_lower_distance_matrix& dist;
     const binomial_coeff_table& binomial_coeff;
+    const ripser<compressed_lower_distance_matrix>& parent;
 
 public:
     simplex_coboundary_enumerator(
-        const diameter_entry_t _simplex, index_t _dim,
-        const ripser<compressed_lower_distance_matrix>& parent)
-        : idx_below(get_index(_simplex)), idx_above(0), v(parent.n - 1),
-          k(_dim + 1), vertices(_dim + 1), simplex(_simplex),
-          modulus(parent.modulus), dist(parent.dist),
-          binomial_coeff(parent.binomial_coeff)
+        const ripser<compressed_lower_distance_matrix>& _parent)
+        : modulus(_parent.modulus), dist(_parent.dist),
+          binomial_coeff(_parent.binomial_coeff), parent(_parent)
     {
+    }
+
+    void set_simplex(const diameter_entry_t _simplex, const index_t _dim)
+    {
+        idx_below = get_index(_simplex);
+        idx_above = 0;
+        j = parent.n - 1;
+        k = _dim + 1;
+        simplex = _simplex;
+        vertices.resize(_dim + 1);
         parent.get_simplex_vertices(get_index(_simplex), _dim, parent.n,
-                                    vertices.begin());
+                                    vertices.rbegin());
     }
 
     bool has_next(bool all_cofacets = true)
     {
-        return (v >= k && (all_cofacets || binomial_coeff(v, k) > idx_below));
+        return (j >= k && (all_cofacets || binomial_coeff(j, k) > idx_below));
     }
 
     diameter_entry_t next()
     {
-        while ((binomial_coeff(v, k) <= idx_below)) {
-            idx_below -= binomial_coeff(v, k);
-            idx_above += binomial_coeff(v, k + 1);
-            --v;
+        while ((binomial_coeff(j, k) <= idx_below)) {
+            idx_below -= binomial_coeff(j, k);
+            idx_above += binomial_coeff(j, k + 1);
+            --j;
             --k;
             assert(k != -1);
         }
         value_t cofacet_diameter = get_diameter(simplex);
-        for (index_t w : vertices)
-            cofacet_diameter = std::max(cofacet_diameter, dist(v, w));
+        for (index_t i : vertices)
+            cofacet_diameter = std::max(cofacet_diameter, dist(j, i));
         index_t cofacet_index =
-            idx_above + binomial_coeff(v--, k + 1) + idx_below;
+            idx_above + binomial_coeff(j--, k + 1) + idx_below;
         coefficient_t cofacet_coefficient =
             (k & 1 ? modulus - 1 : 1) * get_coefficient(simplex) % modulus;
         return diameter_entry_t(cofacet_diameter, cofacet_index,
@@ -1045,34 +1061,41 @@ class ripser<sparse_distance_matrix>::simplex_coboundary_enumerator
 {
     index_t idx_below, idx_above, k;
     std::vector<index_t> vertices;
-    const diameter_entry_t simplex;
+    diameter_entry_t simplex;
     const coefficient_t modulus;
     const sparse_distance_matrix& dist;
     const binomial_coeff_table& binomial_coeff;
-    std::vector<std::vector<index_diameter_t>::const_reverse_iterator>&
+    std::vector<std::vector<index_diameter_t>::const_reverse_iterator>
         neighbor_it;
-    std::vector<std::vector<index_diameter_t>::const_reverse_iterator>&
+    std::vector<std::vector<index_diameter_t>::const_reverse_iterator>
         neighbor_end;
     index_diameter_t neighbor;
+    const ripser<sparse_distance_matrix>& parent;
 
 public:
-    simplex_coboundary_enumerator(const diameter_entry_t _simplex,
-                                  const index_t _dim,
-                                  const ripser<sparse_distance_matrix>& parent)
-        : idx_below(get_index(_simplex)), idx_above(0), k(_dim + 1),
-          vertices(_dim + 1), simplex(_simplex), modulus(parent.modulus),
-          dist(parent.dist), binomial_coeff(parent.binomial_coeff),
-          neighbor_it(dist.neighbor_it), neighbor_end(dist.neighbor_end)
+    simplex_coboundary_enumerator(
+        const ripser<sparse_distance_matrix>& _parent)
+        : modulus(_parent.modulus), dist(_parent.dist),
+          binomial_coeff(_parent.binomial_coeff), parent(_parent)
     {
-        neighbor_it.clear();
-        neighbor_end.clear();
+    }
 
+    void set_simplex(const diameter_entry_t _simplex, const index_t _dim)
+    {
+        idx_below = get_index(_simplex);
+        idx_above = 0;
+        k = _dim + 1;
+        simplex = _simplex;
+        vertices.resize(_dim + 1);
         parent.get_simplex_vertices(idx_below, _dim, parent.n,
                                     vertices.rbegin());
 
-        for (auto v : vertices) {
-            neighbor_it.push_back(dist.neighbors[v].rbegin());
-            neighbor_end.push_back(dist.neighbors[v].rend());
+        neighbor_it.resize(_dim + 1);
+        neighbor_end.resize(_dim + 1);
+        for (index_t i = 0; i <= _dim; ++i) {
+            auto v = vertices[i];
+            neighbor_it[i] = dist.neighbors[v].rbegin();
+            neighbor_end[i] = dist.neighbors[v].rend();
         }
     }
 
