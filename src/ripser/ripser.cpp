@@ -1349,8 +1349,10 @@ ripserResults rips_dm(float* D, int N, int modulus, int dim_max,
     /* Use enclosing radius when users does not set threshold or
      * when users uses infinity as a threshold
      */
-    if (threshold == std::numeric_limits<value_t>::max() ||
-        threshold == std::numeric_limits<value_t>::infinity()) {
+    bool use_enclosing_radius =
+        threshold == std::numeric_limits<value_t>::max() ||
+        threshold == std::numeric_limits<value_t>::infinity();
+    if (use_enclosing_radius) {
         value_t enclosing_radius = std::numeric_limits<value_t>::infinity();
         for (size_t i = 0; i < dist.size(); ++i) {
             value_t r_i = -std::numeric_limits<value_t>::infinity();
@@ -1372,7 +1374,9 @@ ripserResults rips_dm(float* D, int N, int modulus, int dim_max,
     }
 
     ripserResults res;
-    if (threshold >= max) {
+    // Keep the dense matrix when using the enclosing radius, as upstream does
+    // (1c0959d): its random access makes apparent pairs much cheaper to find.
+    if (use_enclosing_radius || threshold >= max) {
         ripser<compressed_lower_distance_matrix> r(
             std::move(dist), dim_max, threshold, ratio, modulus, do_cocycles);
         r.compute_barcodes();
