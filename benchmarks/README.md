@@ -8,11 +8,11 @@ code.
     uv pip install -e ".[benchmarking]"
     pytest benchmarks/bench_ripser.py
 
-The file isn't named `test_*.py`, so `pytest` run (and CI) skips it.
+The file isn't named `test_*.py`, so `pytest` (and CI) skips it.
 Pass the path explicitly like above. A full run takes about a minute. Add
 `-k "not big"` to skip the two slowest cases.
 
-The inputs come from fixed seed in the benchmark code so that every build is timed on the same data.
+The inputs come from fixed seeds in the benchmark code for reproducibility.
 
 ## Build with robinhood
 
@@ -69,9 +69,55 @@ compiler and robinhood:
     git worktree add /tmp/ripser-0.6.15 v0.6.15
     cp -r robinhood /tmp/ripser-0.6.15/
     VIRTUAL_ENV=/tmp/ripser-release uv pip install --no-cache /tmp/ripser-0.6.15
-    git worktree remove /tmp/ripser-0.6.15
+    git worktree remove --force /tmp/ripser-0.6.15
+
+Check the release build with `nm -C` on the `pyRipser*.so` in the venv's
+`site-packages/`, and print `ripser.__file__` in each venv to confirm
+which build is imported.
 
 ## Results from the upstream sync
+
+These results compare `upstream-sync` at 491ffa4 and
+0.6.15 built from its tag. Both used robinhood, GCC 15.2,
+CPython 3.13 and ran back to back on an AMD Threadripper 3960X (`schedutil`
+governor, boost on). Output is identical to 0.6.15; only time and memory
+change.
+
+| Case                          | 0.6.15    | Sync      | Change |
+| ----------------------------- | --------- | --------- | ------ |
+| `random3d_n250_maxdim2`       | 836.3 ms  | 412.0 ms  | −50.7% |
+| `torus_n500_maxdim1`          | 188.4 ms  | 159.2 ms  | −15.5% |
+| `torus_n500_maxdim1_cocycles` | 185.3 ms  | 161.1 ms  | −13.0% |
+| `sparse_n5000_maxdim1`        | 178.1 ms  | 180.4 ms  | +1.3%  |
+| `torus_n120_maxdim3_thresh`   | 32.0 ms   | 49.4 ms   | +54.7% |
+| `big_random3d_n400_maxdim2`   | 3999.4 ms | 1708.6 ms | −57.3% |
+| `big_random4d_n100_maxdim3`   | 444.6 ms  | 281.8 ms  | −36.6% |
+
+Below are results from larger inputs, each run in a fresh process, alternating builds. Time is the
+min of 3 calls. Memory is the growth in peak RSS (`ru_maxrss`) during the
+first call. COO inputs come from `cKDTree.sparse_distance_matrix` on uniform
+points in the unit square (upper triangle only).
+
+| Case                                            | 0.6.15  | Sync    | Change | 0.6.15 memory | Sync memory |
+| ----------------------------------------------- | ------- | ------- | ------ | ------------- | ----------- |
+| COO, n=20000, r=0.03, maxdim 1                  | 1036 ms | 971 ms  | −6%    | 62 MB         | 29 MB       |
+| COO, n=20000, r=0.03, maxdim 2                  | 7168 ms | 6612 ms | −8%    | 419 MB        | 29 MB       |
+| COO, n=50000, r=0.02, maxdim 1                  | 3811 ms | 3953 ms | +4%    | 149 MB        | 89 MB       |
+| Dense, 400 points in 3D, maxdim 2               | 3276 ms | 1477 ms | −55%   | 312 MB        | 4 MB        |
+| Dense, 400 points in 3D, `thresh=0.4`, maxdim 2 | 129 ms  | 140 ms  | +9%    | 16 MB         | 4 MB        |
+
+In summary:
+
+- **Dense input, no `thresh`:** 13–57% faster, and memory growth drops from
+  hundreds of MB to a few MB.
+- **Explicit `thresh`:** slower (+9% to +55%), with about 4× less memory.
+- **Sparse/COO input:** about the same speed (−8% to +4%; reruns in the other
+  order varied by ±4%), with 1.7–15× less memory.
+
+On a laptop, sparse/COO input was 20–60% slower, so speed for sparse
+input depends on the machine. The memory savings was valid on both.
+
+### Step 3
 
 Step 3 (faster vertex enumeration and the k-major binomial table) against
 0.6.15 built from its tag, both with robinhood, GCC 15, back to back on one
@@ -88,7 +134,7 @@ machine (min time):
 | `big_random4d_n100_maxdim3`   | 408.4 ms  | 389.4 ms  | −4.6%  |
 
 Earlier runs, from the standalone scripts on the same inputs, built
-**without** robinhood. Min of 7 runs (min of 3 for the `big_` cases):
+without robinhood. Min of 7 runs (min of 3 for the `big_` cases):
 
 | Case                          | Before step 3 | Vertex enumeration | + binomial table |
 | ----------------------------- | ------------- | ------------------ | ---------------- |
