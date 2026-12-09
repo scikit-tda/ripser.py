@@ -22,16 +22,34 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 """
 
+import numbers
 import warnings
 
-from scipy import sparse
-
 import numpy as np
+from pyRipser import doRipsFiltrationDM as DRFDM
+from pyRipser import doRipsFiltrationDMSparse as DRFDMSparse
+from scipy import sparse
 from sklearn.base import TransformerMixin
 from sklearn.metrics.pairwise import pairwise_distances
 
-from pyRipser import doRipsFiltrationDM as DRFDM
-from pyRipser import doRipsFiltrationDMSparse as DRFDMSparse
+# The C++ code stores each coefficient in 8 bits, so it handles primes up to
+# 251, the largest prime below 2^8.
+MAX_COEFF = 251
+
+
+def _check_coeff(coeff):
+    """Raise ValueError unless coeff is a prime that the C++ code supports."""
+    is_int = isinstance(coeff, numbers.Integral) and not isinstance(coeff, bool)
+    if not (
+        is_int
+        and 2 <= coeff <= MAX_COEFF
+        and all(coeff % d for d in range(2, int(coeff**0.5) + 1))
+    ):
+        raise ValueError(
+            "coeff must be a prime number between 2 and {}, got {!r}".format(
+                MAX_COEFF, coeff
+            )
+        )
 
 
 def dpoint2pointcloud(X, i, metric):
@@ -135,6 +153,7 @@ def ripser(
 
     coeff: int prime, default 2
         Compute homology with coefficients in the prime field Z/pZ for p=coeff.
+        Must be a prime between 2 and 251.
 
     distance_matrix: bool, optional, default False
         When True the input matrix X will be considered a distance matrix.
@@ -223,6 +242,9 @@ def ripser(
     ------
 
     ValueError
+        If `coeff` is not a prime between 2 and 251.
+
+    ValueError
         If the distance matrix is not square.
 
     ValueError
@@ -242,6 +264,8 @@ def ripser(
         When there are more columns than rows (as each row is a different data point).
 
     """
+
+    _check_coeff(coeff)
 
     if distance_matrix:
         if not (X.shape[0] == X.shape[1]):
@@ -512,6 +536,7 @@ class Rips(TransformerMixin):
 
     coeff: int prime, default 2
         Compute homology with coefficients in the prime field Z/pZ for p=coeff.
+        Must be a prime between 2 and 251.
 
     do_cocycles: bool
         Indicator of whether to compute cocycles, if so, we compute and store
