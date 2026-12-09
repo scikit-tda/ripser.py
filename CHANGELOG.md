@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.6.16] - 2026-12-10
+
+### Changed
+
+    - `ripser` and `Rips` raise `ValueError` if `coeff` is not a prime between 2 and 251. Other values never gave valid results.
+
+### Fixed
+
+    - `coeff` primes from 131 to 251 crashed the Python interpreter. Coefficients of 128 and up overflowed in the C++ code.
+
+## [0.6.15] - 2026-05-26
+
 ### Added
 
     - Add correlation_to_distance method to convert correlation matrices to metric spaces.
@@ -17,14 +29,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
     - CI changes to include macos wheels and fixing broken wheels. No code changes.
 
-## [0.6.13] - 2025-11-26 
+## [0.6.13] - 2025-11-26
 
 ### Fixed
 
     - Fix broken wheel and conda builds for macos. Include python 3.14. Use ruff for linting and formatting. Update CI actions.
     - No code changes.
 
-## [0.6.11]  
+## [0.6.11]
 
     - Update cocycle notebook (fix #83).
 
