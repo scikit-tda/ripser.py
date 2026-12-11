@@ -129,10 +129,11 @@ public:
 };
 
 /* Modulo operator is expensive, using a mask when modulus is equal 2
- * is much less expesive and speed-ups where observed
+ * is much less expesive and speed-ups where observed.
+ * val is an index_t because callers pass products of two coefficients, up to
+ * 250 * 250, which would overflow coefficient_t (int16_t).
  */
-const coefficient_t get_modulo(const coefficient_t val,
-                               const coefficient_t modulus)
+const coefficient_t get_modulo(const index_t val, const coefficient_t modulus)
 {
     return (modulus == 2) ? val & 1 : val % modulus;
 }
@@ -163,9 +164,13 @@ std::vector<coefficient_t> multiplicative_inverse_vector(const coefficient_t m)
 #define PACK( ... ) __attribute__((__packed__)) __VA_ARGS__
 #endif
 
+/* The coefficient must be unsigned: it holds values up to modulus - 1, which
+   is up to 250. It must also be 64 bits wide like index: with MSVC's bit-field
+   layout (also MinGW's default), bit-fields of different-width types don't
+   share storage, and entry_t would grow to 16 bytes. */
 PACK(struct entry_t {
     index_t index : 8 * sizeof(index_t) - num_coefficient_bits;
-    index_t coefficient : num_coefficient_bits;
+    uint64_t coefficient : num_coefficient_bits;
     entry_t(index_t _index, coefficient_t _coefficient)
         : index(_index), coefficient(_coefficient)
     {
