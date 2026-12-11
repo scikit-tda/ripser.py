@@ -28,11 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-    - `ripser` and `Rips` raise `ValueError` if `coeff` is not a prime between 2 and 251. Other values never gave valid results.
+- `ripser` and `Rips` raise `ValueError` if `coeff` is not a prime between 2 and 251. Other values never gave valid results.
 
 ### Fixed
 
-    - `coeff` primes from 131 to 251 crashed the Python interpreter. Coefficients of 128 and up overflowed in the C++ code.
+- `coeff` primes from 131 to 251 crashed the Python interpreter. Coefficients of 128 and up overflowed in the C++ code.
 
 ## [0.6.15] - 2026-05-26
 
@@ -41,11 +41,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Benchmarks in `benchmarks/`, using pytest-benchmark.
 - A reference-output test that checks diagrams, cocycles and `num_edges`
   against saved outputs.
-
-## [0.6.15] - 2026-05-26
-
-### Added
-
 - Add correlation_to_distance method to convert correlation matrices to metric spaces.
 
 ## [0.6.14] - 2025-12-07
