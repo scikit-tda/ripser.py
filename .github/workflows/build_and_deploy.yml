@@ -32,7 +32,7 @@ jobs:
           CIBW_BUILD_VERBOSITY: 1
           CIBW_TEST_REQUIRES: pytest
           CIBW_TEST_COMMAND: "pytest {project}/tests"
-          CIBW_TEST_SKIP: "*win32 *musllinux* cp314t-*"
+          CIBW_TEST_SKIP: "*win32 *musllinux*"
       - uses: actions/upload-artifact@v7
         with:
           name: cibw-wheels-${{ matrix.os }}-${{ strategy.job-index }}
