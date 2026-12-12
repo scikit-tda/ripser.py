@@ -5,23 +5,49 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## [0.7.0] - 2026-12-15
+
+### Changed
+
+- Update the C++ backend to upstream [Ripser](https://github.com/Ripser/ripser)
+  commit `01add51`, from `286d369`. This brings in upstream v1.2's
+  zero-apparent pairs, resettable coboundary enumerators, faster vertex
+  enumeration and a faster binomial table. Persistence diagrams, cocycles and
+  `num_edges` are identical to 0.6.15. See `src/ripser/UPSTREAM.md` for what
+  was synced and what we changed.
+- CI tests Python 3.8 through 3.15.
+
+### Deprecated
+
+- This is the last release to support Python 3.8 and 3.9 and 32-bit Windows
+  (win32). The next minor release will require Python 3.10 or newer, and pip
+  on older Pythons will keep installing 0.7.0.
+
+### Fixed
+
+- The skip of simplex assembly in the top dimension, added in 0.6.2, never
+  took effect. It now does, saving time and memory in the top dimension.
+- Undefined behaviour when computing `max_simplex_index` on 32-bit platforms,
+  including the win32 wheels.
 
 ## [0.6.16] - 2026-12-11
 
 ### Changed
 
-    - `ripser` and `Rips` raise `ValueError` if `coeff` is not a prime between 2 and 251. Other values never gave valid results.
+- `ripser` and `Rips` raise `ValueError` if `coeff` is not a prime between 2 and 251. Other values never gave valid results.
 
 ### Fixed
 
-    - `coeff` primes from 131 to 251 crashed the Python interpreter. Coefficients of 128 and up overflowed in the C++ code.
+- `coeff` primes from 131 to 251 crashed the Python interpreter. Coefficients of 128 and up overflowed in the C++ code.
 
 ## [0.6.15] - 2026-05-26
 
 ### Added
 
-    - Add correlation_to_distance method to convert correlation matrices to metric spaces.
+- Benchmarks in `benchmarks/`, using pytest-benchmark.
+- A reference-output test that checks diagrams, cocycles and `num_edges`
+  against saved outputs.
+- Add correlation_to_distance method to convert correlation matrices to metric spaces.
 
 ## [0.6.14] - 2025-12-07
 
