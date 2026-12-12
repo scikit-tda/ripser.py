@@ -1,4 +1,5 @@
 # distutils: language = c++
+# cython: freethreading_compatible = True
 
 cimport numpy as np
 cimport ripser.pyRips as pyRips
