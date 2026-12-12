@@ -16,8 +16,12 @@ cdef extern from "ripser.cpp":
 
 		int num_edges
 
+        # Both functions run without the GIL. C++ exceptions become Python
+        # exceptions (std::overflow_error -> OverflowError, std::bad_alloc ->
+        # MemoryError) instead of aborting the process.
+
         # compute given the distance matrix D
-	ripserResults rips_dm(float* D, int N, int modulus, int dim_max, float threshold, bint do_cocycles)
+	ripserResults rips_dm(float* D, int N, int modulus, int dim_max, float threshold, bint do_cocycles) except + nogil
 	
         # compute given the sparse distance matrix D
-	ripserResults rips_dm_sparse(int* I, int* J, float* V, int NEdges, int N, int modulus, int dim_max, float threshold, bint do_cocycles)
+	ripserResults rips_dm_sparse(int* I, int* J, float* V, int NEdges, int N, int modulus, int dim_max, float threshold, bint do_cocycles) except + nogil
