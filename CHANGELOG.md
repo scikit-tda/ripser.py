@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was synced and what we changed.
 - CI tests Python 3.8 through 3.15.
 
+### Deprecated
+
+- This is the last release to support Python 3.8 and 3.9 and 32-bit Windows
+  (win32). The next minor release will require Python 3.10 or newer, and pip
+  on older Pythons will keep installing 0.7.0.
+
 ### Fixed
 
 - The skip of simplex assembly in the top dimension, added in 0.6.2, never
