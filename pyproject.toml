@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel", "numpy", "Cython"]
+requires = ["setuptools>=61.0", "wheel", "numpy", "Cython>=3.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -16,6 +16,7 @@ maintainers = [
   { name = "Nathaniel Saul", email = "nat@riverasaul.com" },
   { name = "Michael Catanzaro", email = "catanzaromj@pm.me" },
 ]
+license = "MIT"
 
 dependencies = ["Cython", "numpy", "persim", "scipy", "scikit-learn"]
 
@@ -27,7 +28,6 @@ classifiers = [
   "Intended Audience :: Healthcare Industry",
   "Topic :: Scientific/Engineering :: Information Analysis",
   "Topic :: Scientific/Engineering :: Mathematics",
-  "License :: OSI Approved :: MIT License",
   "Programming Language :: Python",
 ]
 

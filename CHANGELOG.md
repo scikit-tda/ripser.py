@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-17
+
+### Added
+
+- `ripser` releases the GIL while the C++ code runs, so calls in separate threads run in parallel.
+
+### Changed
+
+- Building from source requires Cython 3.1 or newer.
+
+### Fixed
+
+- On free-threaded Python (3.14t), importing `ripser` turned the GIL back on
+  for the whole process. The extension now declares free-threading support,
+  and the free-threaded wheels are tested in CI.
+- C++ errors aborted the Python interpreter, which killed Jupyter kernels.
+  They now raise Python exceptions: `OverflowError` when simplex indices
+  outgrow 56 bits (for example, a large `maxdim` for the number of points),
+  and `MemoryError` when memory runs out.
+
 ## [0.7.0] - 2026-12-15
 
 ### Changed
