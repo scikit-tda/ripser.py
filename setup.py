@@ -52,10 +52,10 @@ if platform.system() == "Windows":
         ]
     )
 elif platform.system() == "Darwin":
-    extra_compile_args.extend(["-std=c++11", "-mmacosx-version-min=10.9"])
+    extra_compile_args.extend(["-std=c++11", "-mmacosx-version-min=10.9", "-fvisibility=hidden"])
     extra_link_args.extend(["-stdlib=libc++", "-mmacosx-version-min=10.9"])
 else:
-    extra_compile_args.extend(["-std=c++11"])
+    extra_compile_args.extend(["-std=c++11", "-fvisibility=hidden"])
 
 macros = [("USE_COEFFICIENTS", 1), ("NDEBUG", 1), ("ASSEMBLE_REDUCTION_MATRIX", 1)]
 
