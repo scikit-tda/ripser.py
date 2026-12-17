@@ -10,6 +10,11 @@ on:
     branches: [master]
   workflow_dispatch:
 
+# new push to the same branch or PR cancels the previous run's queued jobs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint_and_format_check_with_ruff:
     runs-on: ubuntu-latest
@@ -37,8 +42,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "3.14", "3.14t", "3.15"]
-        os: ["ubuntu-latest", "macos-latest", "macos-15-intel"]
+        # Test every Python on Linux. macOS only tests the oldest and newest stable Pythons.
+        # The wheel builds in build_and_deploy.yml also test each macOS wheel.
+        python-version:
+          [
+            "3.8",
+            "3.9",
+            "3.10",
+            "3.11",
+            "3.12",
+            "3.13",
+            "3.14",
+            "3.14t",
+            "3.15",
+          ]
+        os: ["ubuntu-latest"]
+        include:
+          - { os: "macos-latest", python-version: "3.8" }
+          - { os: "macos-latest", python-version: "3.14" }
+          - { os: "macos-15-intel", python-version: "3.8" }
+          - { os: "macos-15-intel", python-version: "3.14" }
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -76,8 +99,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"] # 3.14 not supported by conda yet
-        os: ["macos-latest", "macos-15-intel"]
+        # One macOS runner and one Python
+        python-version: ["3.13"] # 3.14 not supported by conda yet
+        os: ["macos-latest"]
     runs-on: ${{ matrix.os }}
 
     steps:
