@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   They now raise Python exceptions: `OverflowError` when simplex indices
   outgrow 56 bits (for example, a large `maxdim` for the number of points),
   and `MemoryError` when memory runs out.
+- Building from the sdist failed with an old numpy, which broke the
+  conda-forge builds of 0.6.16 and 0.7.0. It now ships only the Cython
+  source, which is compiled against the numpy present at build time, and it
+  includes the data file the reference-output tests need.
 
 ## [0.7.0] - 2026-12-15
 
