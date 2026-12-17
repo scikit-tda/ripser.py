@@ -1,18 +1,10 @@
 import os
 import platform
 import re
-import sys
 
+import numpy
+from Cython.Build import cythonize
 from setuptools import Extension, setup
-
-# Ensure Cython is installed before we even attempt to install Ripser.py
-try:
-    from Cython.Build import cythonize
-    from Cython.Distutils import build_ext
-except ImportError:
-    print("You don't seem to have Cython installed. Please get a")
-    print("copy from www.cython.org or install it with `pip install Cython`")
-    sys.exit(1)
 
 
 def get_version():
@@ -24,21 +16,6 @@ def get_version():
         return mo.group(1)
     else:
         raise RuntimeError("Unable to find version string in %s." % (VERSIONFILE,))
-
-
-class CustomBuildExtCommand(build_ext):
-    """This extension command lets us not require numpy be installed before running pip install ripser
-    build_ext command for use when numpy headers are needed.
-    """
-
-    def run(self):
-        # Import numpy here, only when headers are needed
-        import numpy
-
-        # Add numpy headers to include_dirs
-        self.include_dirs.append(numpy.get_include())
-        # Call original build_ext command
-        build_ext.run(self)
 
 
 extra_compile_args = ["-O3", "-D_hypot=hypot"]
@@ -82,6 +59,7 @@ else:
 ext_modules = Extension(
     "pyRipser",
     sources=["src/ripser/pyRipser.pyx"],
+    include_dirs=[numpy.get_include()],
     define_macros=macros,
     extra_compile_args=extra_compile_args,
     extra_link_args=extra_link_args,
@@ -91,6 +69,5 @@ ext_modules = Extension(
 
 setup(
     ext_modules=cythonize(ext_modules),
-    cmdclass={"build_ext": CustomBuildExtCommand},
     version=get_version(),
 )

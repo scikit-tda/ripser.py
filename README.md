@@ -44,9 +44,9 @@ repository. From within the cloned repository, execute `pip install .` to build
 locally, or `pip install -e .` for a local,
 [editable](https://setuptools.pypa.io/en/latest/userguide/development_mode.html)
 build. Either of the above two commands will install all required dependencies.
-Explicitly, the dependencies of `ripser.py` are
+Building needs Cython 3.1 or newer, which pip fetches automatically. Explicitly,
+the runtime dependencies of `ripser.py` are
 
-- Cython,
 - numpy,
 - scipy,
 - scikit-learn,

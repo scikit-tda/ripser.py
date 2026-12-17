@@ -3,3 +3,5 @@ include *.md
 include src/ripser/pyRips.pxd
 include src/ripser/ripser.cpp
 include src/ripser/pyRipser.pyx
+exclude src/ripser/pyRipser.cpp
+include tests/data/*.npz

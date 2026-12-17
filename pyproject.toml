@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel", "numpy", "Cython"]
+requires = ["setuptools>=61.0", "wheel", "numpy", "Cython>=3.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -17,7 +17,7 @@ maintainers = [
   { name = "Michael Catanzaro", email = "catanzaromj@pm.me" },
 ]
 
-dependencies = ["Cython", "numpy", "persim", "scipy", "scikit-learn"]
+dependencies = ["numpy", "persim", "scipy", "scikit-learn"]
 
 classifiers = [
   "Development Status :: 3 - Alpha",

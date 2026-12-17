@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-17
+
+### Added
+
+- `ripser` releases the GIL while the C++ code runs, so calls in separate threads run in parallel.
+
+### Changed
+
+- Building from source requires Cython 3.1 or newer.
+- Linux builds compile with `-fno-semantic-interposition`, so GCC can inline
+  calls between functions in the C++ backend (#254, thanks @MClemot).
+- Installing `ripser` no longer installs Cython. It is only needed to build
+  from source.
+
+### Fixed
+
+- On free-threaded Python (3.14t), importing `ripser` turned the GIL back on
+  for the whole process. The extension now declares free-threading support,
+  and the free-threaded wheels are tested in CI.
+- C++ errors aborted the Python interpreter, which killed Jupyter kernels.
+  They now raise Python exceptions: `OverflowError` when simplex indices
+  outgrow 56 bits (for example, a large `maxdim` for the number of points),
+  and `MemoryError` when memory runs out.
+- Building from the sdist failed with an old numpy, which broke the
+  conda-forge builds of 0.6.16 and 0.7.0. It now ships only the Cython
+  source, which is compiled against the numpy present at build time, and it
+  includes the data file the reference-output tests need.
+
 ## [0.7.0] - 2026-12-15
 
 ### Changed
