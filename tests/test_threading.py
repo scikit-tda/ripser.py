@@ -69,24 +69,27 @@ class TestThreads:
         whole computation, the main thread would stall for about as long
         as the computation takes.
         """
-        X = squareform(pdist(np.random.default_rng(1).uniform(size=(200, 3))))
+        X = squareform(pdist(np.random.default_rng(1).uniform(size=(300, 3))))
         ripser(X, distance_matrix=True, maxdim=2)  # warm up
 
         worker = threading.Thread(
             target=ripser, args=(X,), kwargs={"distance_matrix": True, "maxdim": 2}
         )
         start = last = time.perf_counter()
-        max_gap = 0.0
+        stalled = 0.0
         worker.start()
         while worker.is_alive():
             now = time.perf_counter()
-            max_gap = max(max_gap, now - last)
+            # Gaps of a few ms are normal: with the GIL, the main thread waits
+            # up to the 5 ms switch interval while the worker runs Python code.
+            if now - last > 0.02:
+                stalled += now - last
             last = now
         total = time.perf_counter() - start
 
-        assert total > 0.05, "input too small to tell"
-        assert max_gap < 0.5 * total, (
-            f"main thread stalled for {max_gap:.3f}s of {total:.3f}s; "
+        assert total > 0.1, "input too small to tell"
+        assert stalled < 0.5 * total, (
+            f"main thread stalled for {stalled:.3f}s of {total:.3f}s; "
             "is the GIL held during the C++ computation?"
         )
 
