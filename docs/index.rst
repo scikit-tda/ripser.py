@@ -6,14 +6,14 @@
 
 |DOI| |PyPI version| |Downloads| |License: MIT|
 
-|Appveyor| |Codecov| 
+|Appveyor| |Codecov|
 
-Ripser.py is a lean persistent homology package for Python. Building on the blazing fast C++ Ripser package as the core computational engine, Ripser.py provides an intuitive interface for 
+Ripser.py is a lean persistent homology package for Python. Building on the blazing fast C++ Ripser package as the core computational engine, Ripser.py provides an intuitive interface for
 
-- computing persistence cohomology of sparse and dense data sets, 
-- visualizing persistence diagrams, 
-- computing lowerstar filtrations on images, and 
-- computing representative cochains. 
+- computing persistence cohomology of sparse and dense data sets,
+- visualizing persistence diagrams,
+- computing lowerstar filtrations on images, and
+- computing representative cochains.
 
 We supply a large set of interactive notebooks that demonstrate how to take advantage of all the features available.
 
@@ -27,12 +27,11 @@ You can find the source code on github at `Scikit-TDA/Ripser.py <https://github.
 Setup
 ------
 
-Ripser.py is available on Pypi. To install, you'll first need Cython. 
+Ripser.py is available on Pypi. To install:
 
 .. code:: python
 
-    pip install Cython
-    pip install Ripser
+    pip install ripser
 
 Example Usage
 --------------

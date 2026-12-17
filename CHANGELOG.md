@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Building from source requires Cython 3.1 or newer.
 - Linux builds compile with `-fno-semantic-interposition`, so GCC can inline
   calls between functions in the C++ backend (#254, thanks @MClemot).
+- Installing `ripser` no longer installs Cython. It is only needed to build
+  from source.
 
 ### Fixed
 
