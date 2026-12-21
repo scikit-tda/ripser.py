@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel", "numpy", "Cython"]
+requires = ["setuptools>=61.0", "wheel", "numpy", "Cython>=3.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -17,7 +17,7 @@ maintainers = [
   { name = "Michael Catanzaro", email = "catanzaromj@pm.me" },
 ]
 
-dependencies = ["Cython", "numpy", "persim", "scipy", "scikit-learn"]
+dependencies = ["numpy", "persim", "scipy", "scikit-learn"]
 
 classifiers = [
   "Development Status :: 3 - Alpha",
@@ -42,6 +42,8 @@ keywords = [
 
 [project.optional-dependencies]
 testing = ["pytest", "pytest-cov"]
+
+benchmarking = ["pytest", "pytest-benchmark"]
 
 docs = ["sktda_docs_config", "sphinx<8.2.0",  "jupyter", "pillow"]
 
