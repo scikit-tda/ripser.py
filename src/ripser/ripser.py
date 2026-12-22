@@ -319,8 +319,12 @@ def ripser(
         # If any of the diagonal elements are nonzero,
         # convert to sparse format, because currently
         # that's the only format that handles nonzero
-        # births
-        dm = sparse.coo_matrix(dm)
+        # births. Keep every entry, because coo_matrix(dm) drops the zeros
+        # and an entry missing from a sparse matrix is a missing edge
+        row, col = np.indices(dm.shape)
+        dm = sparse.coo_matrix(
+            (np.ravel(dm), (row.ravel(), col.ravel())), shape=dm.shape
+        )
 
     if sparse.issparse(dm):
         if sparse.isspmatrix_coo(dm):
