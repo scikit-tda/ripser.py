@@ -58,28 +58,6 @@ and their required dependencies.
 
 **Mac users:** Updating your Xcode and Xcode command line tools will probably fix any issues you have with installation.
 
-#### Optional dependency
-
-Ripser.py when compiled from source can have a _steroid_<sup>1</sup> shot by replacing the standard `unordered_map` from the STL by one of the fastest implementation available: [robin_hood](https://github.com/martinus/robin-hood-hashing). Benchmarking of Ripser.py using the `robin_hood` implementation showed speed-ups up to **30%**.
-
-To be able to use `robin_hood` instead of STL, you only need to clone the repository containing the implementation:
-
-```
-# Run this command at the root of the project
-git clone https://github.com/martinus/robin-hood-hashing robinhood
-```
-
-After cloning robinhood with the above command, install `ripser.py` with
-
-```
-pip install -v .
-```
-
-This will install a local version of `ripser.py` with verbose output. In the verbose output,
-you will see confirmation that robinhood was found or not.
-
-<sup>1</sup> The Python package is already compiled with `robin_hood` by default.
-
 If you are having trouble installing, please let us know!
 
 ## Usage

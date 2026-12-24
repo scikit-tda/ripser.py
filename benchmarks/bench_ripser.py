@@ -2,7 +2,7 @@
 Timing benchmarks for ripser.py, using pytest-benchmark.
 
 These tests time whichever ``ripser`` is installed, so rebuild first if you're going
-to swap robinhood/unordered_dense/std. This file is
+to swap hash map implementations. This file is
 not named ``test_*.py``, so ``pytest`` run doesn't collect it. To
 run it, pass the path explicitly:
 
