@@ -290,6 +290,20 @@ class TestParams:
         for dgm1k, dgm2k in zip(dgms1, dgms2):
             assert np.allclose(dgm1k, dgm2k)
 
+    def test_sparse_triangle(self):
+        """
+        A sparse matrix that stores only one triangle should give the
+        same answer as the symmetric matrix
+        """
+        np.random.seed(5)
+        D = makeSparseDM(np.random.randn(30, 2), 1.0)
+        res = ripser(D, distance_matrix=True)
+        for tri in [sparse.triu(D), sparse.tril(D), sparse.tril(D, format="csr")]:
+            res_tri = ripser(tri, distance_matrix=True)
+            assert res_tri["num_edges"] == res["num_edges"]
+            for dgm, dgm_tri in zip(res["dgms"], res_tri["dgms"]):
+                assert np.array_equal(dgm, dgm_tri)
+
 
 class TestCorrelationToDistance:
     def test_perfect_correlation_mapping(self):
