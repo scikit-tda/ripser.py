@@ -78,7 +78,6 @@ jobs:
 
       - name: Install dependencies
         run: |
-          git clone https://github.com/martinus/robin-hood-hashing robinhood
           uv pip install -e ".[testing]"
 
       - name: Test with pytest
@@ -118,7 +117,6 @@ jobs:
         shell: bash -l {0}
         run: |
           conda install numpy scipy scikit-learn matplotlib pytest cython
-          git clone https://github.com/martinus/robin-hood-hashing robinhood
 
       - name: Install ripser with pip in conda environment
         shell: bash -l {0}
@@ -149,7 +147,6 @@ jobs:
         run: |
           echo -e "[build]\ncompiler=msvc\n" >> setup.cfg
           conda install git numpy pandas scipy matplotlib pytest cython
-          git clone https://github.com/martinus/robin-hood-hashing robinhood
           python -m pip install .
       - name: Test with pytest
         shell: bash -l {0}

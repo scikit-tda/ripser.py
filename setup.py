@@ -1,4 +1,3 @@
-import os
 import platform
 import re
 
@@ -35,26 +34,6 @@ else:
     extra_compile_args.extend(["-std=c++11", "-fno-semantic-interposition"])
 
 macros = [("USE_COEFFICIENTS", 1), ("NDEBUG", 1), ("ASSEMBLE_REDUCTION_MATRIX", 1)]
-
-# Robinhood
-robinhood_path = os.path.join("robinhood")
-if os.path.isdir(robinhood_path):
-    print(
-        "\nFound local copy of robinhood! Using robinhood for ripser.py compilation.\n"
-    )
-    macros.extend([("USE_ROBINHOOD_HASHMAP", 1)])
-
-    robinhood_include_path = os.path.join("src", "include")
-    if platform.system() == "Windows":
-        extra_compile_args.extend(
-            ["/I" + os.path.join(robinhood_path, robinhood_include_path)]
-        )
-    else:
-        extra_compile_args.extend(
-            ["-I" + os.path.join(robinhood_path, robinhood_include_path)]
-        )
-else:
-    print("Did not find a local copy of robinhood. Proceeding anyways.")
 
 ext_modules = Extension(
     "pyRipser",

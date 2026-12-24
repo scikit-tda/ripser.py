@@ -62,18 +62,8 @@ static const std::chrono::milliseconds time_step(40);
 static const std::string clear_line("\r\033[K");
 #endif
 
-#if defined(USE_ROBINHOOD_HASHMAP)
-#include <robin_hood.h>
-
 template <class Key, class T, class H, class E>
-using hash_map_imp = robin_hood::unordered_map<Key, T, H, E>;
-#else
-template <class Key, class T, class H, class E>
-using hash_map_imp = std::unordered_map<Key, T, H, E>;
-#endif
-
-template <class Key, class T, class H, class E>
-class hash_map : public hash_map_imp<Key, T, H, E>
+class hash_map : public std::unordered_map<Key, T, H, E>
 {
 };
 
@@ -556,11 +546,7 @@ class ripser
     struct entry_hash {
         std::size_t operator()(const entry_t& e) const
         {
-#if defined(USE_ROBINHOOD_HASHMAP)
-            return robin_hood::hash<index_t>()(::get_index(e));
-#else
             return std::hash<index_t>()(::get_index(e));
-#endif
         }
     };
 

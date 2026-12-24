@@ -14,25 +14,10 @@ Pass the path explicitly like above. A full run takes about a minute. Add
 
 The inputs come from fixed seeds in the benchmark code for reproducibility.
 
-## Build with robinhood
-
-The PyPI wheels are built with the
-[robinhood](https://github.com/martinus/robin-hood-hashing) hash map, which
-makes ripser.py about 20% faster. Benchmark the same way:
-
-    git clone --depth 1 https://github.com/martinus/robin-hood-hashing robinhood
-    uv pip install -e ".[benchmarking]" --reinstall-package ripser --no-cache
-
-`--no-cache` matters. uv doesn't know about the `robinhood/` folder, so
-without it uv can silently reuse an earlier build that doesn't have
-robinhood. To check which one you have:
-
-    nm -C src/pyRipser*.so | grep -c robin_hood    # 0 means no robinhood
-
 ## Comparing two builds
 
 Results are only comparable when they come from the same machine in the same
-session, with the same robinhood setting. Save a run on each build, then
+session. Save a run on each build, then
 compare:
 
     # on the baseline build
@@ -57,23 +42,18 @@ release is the one imported:
     VIRTUAL_ENV=/tmp/ripser-release uv pip install ripser==0.6.15 pytest-benchmark
     /tmp/ripser-release/bin/pytest benchmarks/bench_ripser.py --benchmark-compare
 
-Compared with a local robinhood build, the wheel is within a few percent. The
+Compared with a local build, the wheel is within a few percent. The
 rest comes from the compiler: CI builds with GCC 14 in a manylinux image, and
-a local build uses your system compiler and its defaults. Don't use
-`--no-binary ripser`. The sdist doesn't include robinhood, so building from
-it is about 20% slower.
+a local build uses your system compiler and its defaults.
 
 For a precise comparison, build the release from its tag with the same
-compiler and robinhood:
+compiler:
 
     git worktree add /tmp/ripser-0.6.15 v0.6.15
-    cp -r robinhood /tmp/ripser-0.6.15/
     VIRTUAL_ENV=/tmp/ripser-release uv pip install --no-cache /tmp/ripser-0.6.15
     git worktree remove --force /tmp/ripser-0.6.15
 
-Check the release build with `nm -C` on the `pyRipser*.so` in the venv's
-`site-packages/`, and print `ripser.__file__` in each venv to confirm
-which build is imported.
+Print `ripser.__file__` in each venv to confirm which build is imported.
 
 ## Results from the upstream sync
 
