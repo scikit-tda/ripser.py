@@ -323,16 +323,19 @@ def ripser(
         dm = sparse.coo_matrix(dm)
 
     if sparse.issparse(dm):
-        if sparse.isspmatrix_coo(dm):
-            # If the matrix is already COO, we need to order the row and column indices
-            # lexicographically to avoid errors. See issue #103
-            row, col, data = dm.row, dm.col, dm.data
-            lex_sort_idx = np.lexsort((col, row))
-            row, col, data = row[lex_sort_idx], col[lex_sort_idx], data[lex_sort_idx]
-        else:
-            # Lexicographic ordering is performed by scipy upon conversion to COO
-            coo = dm.tocoo()
-            row, col, data = coo.row, coo.col, coo.data
+        coo = dm.tocoo()
+        row, col, data = coo.row, coo.col, coo.data
+        # The C++ code only reads the entries above the diagonal, so move up
+        # the ones below it that have no counterpart there. Otherwise a matrix
+        # that stores only its lower triangle loses all of its edges.
+        lower = row > col
+        n = np.int64(n_points)
+        mirror = lower & ~np.isin(col * n + row, row[~lower] * n + col[~lower])
+        row, col = np.where(mirror, col, row), np.where(mirror, row, col)
+        # Order the row and column indices lexicographically to avoid errors.
+        # See issue #103
+        lex_sort_idx = np.lexsort((col, row))
+        row, col, data = row[lex_sort_idx], col[lex_sort_idx], data[lex_sort_idx]
         res = DRFDMSparse(
             row.astype(dtype=np.int32, order="C"),
             col.astype(dtype=np.int32, order="C"),
