@@ -9,7 +9,6 @@ import subprocess
 import sys
 import sysconfig
 import threading
-import time
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -62,35 +61,53 @@ class TestThreads:
         for i, res in zip(jobs, results):
             _assert_same(res, expected[i])
 
-    def test_gil_released_during_computation(self):
+    def test_gil_released_during_computation(self, monkeypatch):
         """
-        While the C++ computation runs in a worker thread, the main thread
-        should keep running Python code. If the GIL were held for the
-        whole computation, the main thread would stall for about as long
-        as the computation takes.
-        """
-        X = squareform(pdist(np.random.default_rng(1).uniform(size=(300, 3))))
-        ripser(X, distance_matrix=True, maxdim=2)  # warm up
+        While a worker thread is inside the C++ computation, the main thread
+        should be able to run Python code.
 
+        This doesn't measure time, which made earlier versions flaky on busy CI
+        runners. A huge switch interval stops Python from ever taking the GIL
+        away from a thread, so the GIL only changes hands when its holder
+        releases it. The C++ call is wrapped to record when the worker enters
+        and leaves it. The main thread needs the GIL to get past start(): if
+        the C++ call releases it, the main thread continues while the worker
+        is still inside, and if not, only after the worker has left.
+
+        On free-threaded builds there is no GIL, so this passes trivially.
+        """
+        module = sys.modules["ripser.ripser"]
+        cpp_call = module.DRFDM
+        entered, left = threading.Event(), threading.Event()
+
+        def wrapped(*args, **kwargs):
+            entered.set()
+            try:
+                return cpp_call(*args, **kwargs)
+            finally:
+                left.set()
+
+        monkeypatch.setattr(module, "DRFDM", wrapped)
+        # Long enough (about 0.4 s) that the OS will schedule the main thread
+        # at some point during the call, even on a busy machine.
+        X = squareform(pdist(np.random.default_rng(1).uniform(size=(300, 3))))
         worker = threading.Thread(
             target=ripser, args=(X,), kwargs={"distance_matrix": True, "maxdim": 2}
         )
-        start = last = time.perf_counter()
-        stalled = 0.0
-        worker.start()
-        while worker.is_alive():
-            now = time.perf_counter()
-            # Gaps of a few ms are normal: with the GIL, the main thread waits
-            # up to the 5 ms switch interval while the worker runs Python code.
-            if now - last > 0.02:
-                stalled += now - last
-            last = now
-        total = time.perf_counter() - start
 
-        assert total > 0.1, "input too small to tell"
-        assert stalled < 0.5 * total, (
-            f"main thread stalled for {stalled:.3f}s of {total:.3f}s; "
-            "is the GIL held during the C++ computation?"
+        interval = sys.getswitchinterval()
+        sys.setswitchinterval(1000)
+        try:
+            worker.start()
+            assert entered.wait(timeout=60)
+            main_ran_during_call = not left.is_set()
+            worker.join()
+        finally:
+            sys.setswitchinterval(interval)
+
+        assert main_ran_during_call, (
+            "the main thread could only run after the C++ computation "
+            "finished; is the GIL held during it?"
         )
 
 
