@@ -42,8 +42,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Test every Python on Linux. macOS only tests the oldest and newest stable Pythons.
-        # The wheel builds in build_and_deploy.yml also test each macOS wheel.
+        # Test every Python on Linux. macOS is tested by the wheel builds in
+        # build_and_deploy.yml, which run the test suite against every macOS
+        # wheel (arm64 and x86_64).
         python-version:
           [
             "3.8",
@@ -57,11 +58,6 @@ jobs:
             "3.15",
           ]
         os: ["ubuntu-latest"]
-        include:
-          - { os: "macos-latest", python-version: "3.8" }
-          - { os: "macos-latest", python-version: "3.14" }
-          - { os: "macos-15-intel", python-version: "3.8" }
-          - { os: "macos-15-intel", python-version: "3.14" }
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -99,9 +95,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # One macOS runner and one Python
         python-version: ["3.13"] # 3.14 not supported by conda yet
-        os: ["macos-latest"]
+        os: ["ubuntu-latest"]
     runs-on: ${{ matrix.os }}
 
     steps:
