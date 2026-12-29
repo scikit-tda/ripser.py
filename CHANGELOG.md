@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Drop win32 wheels from builds (since numpy 2.6.0 dropped them).
 
+### Fixed
+
+- Preserve standardized Euclidean and Mahalanobis metrics during greedy subsampling.
+
 ## [0.7.1] - 2026-12-17
 
 ### Added
