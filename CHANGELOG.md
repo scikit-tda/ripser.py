@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Changed
+
+- Removed the optional robinhood hash map. Builds from source, sdists and wheels now all use `std::unordered_map`. On the 0.7 code the difference is at most about 2%, and you no longer need to clone an archived repository to build ripser with the same performance as the wheels. (#247)
+
 ### Removed
 
 - Drop win32 wheels from builds (since numpy 2.6.0 dropped them).
