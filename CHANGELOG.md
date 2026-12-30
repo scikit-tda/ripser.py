@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Drop win32 wheels from builds (since numpy 2.6.0 dropped them).
 
+### Fixed
+
+- A dense distance matrix with a nonzero diagonal lost its zero entries, so
+  edges at filtration value 0 were missing from the result.
+
 ## [0.7.1] - 2026-12-17
 
 ### Added

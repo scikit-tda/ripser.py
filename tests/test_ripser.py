@@ -220,6 +220,20 @@ class TestParams:
         assert h0[1, 0] == 2
         assert h0[1, 1] == 3
 
+    def test_nonzerobirths_zero_length_edge(self):
+        """
+        A zero entry is an edge at filtration value 0, also when the
+        diagonal is nonzero.  Lower star filtration of a path graph.
+        """
+        f = np.array([0.0, 0.0, 3.0, 1.0])
+        D = np.full((4, 4), np.inf)
+        np.fill_diagonal(D, f)
+        for i in range(3):
+            D[i, i + 1] = D[i + 1, i] = max(f[i], f[i + 1])
+        h0 = ripser(D, distance_matrix=True, maxdim=0)["dgms"][0]
+        h0 = h0[np.argsort(h0[:, 0]), :]
+        assert np.array_equal(h0, [[0, np.inf], [1, 3]])
+
     def test_greedyperm_dm_vs_pc(self):
         """
         Test that point cloud and distance matrix on point cloud
