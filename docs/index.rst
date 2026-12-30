@@ -78,29 +78,6 @@ In order to compile, you'll first need to do:
     pip install -e .
 
 You'll then be able to use Ripser.py as in the previous examples but compiled directly from sources.
-In order to obtain the best experience in performances when compiling from sources, you'll need an additional library, robin_hood_hashmap. To be able to use compile with this library enable, do:
-
-.. code:: bash
-
-    git clone https://github.com/martinus/robin-hood-hashing ripser/robinhood
-
-The following table shows a comparison of performances with and without robin_hood_hashmap:
-
-+------------+--------+-------------+-------+---------+--------------+------------------+
-| Dataset    | size   | threshold   | dim   | coeff   | normal [s]   | robin_hood [s]   |
-+============+========+=============+=======+=========+==============+==================+
-| sphere3    | 192    |             | 2     | 2       | 1.5          | 1.2              |
-+------------+--------+-------------+-------+---------+--------------+------------------+
-| dragon     | 2000   |             | 1     | 2       | 2.9          | 2.5              |
-+------------+--------+-------------+-------+---------+--------------+------------------+
-| o3         | 1024   | 1.8         | 3     | 2       | 2.9          | 2.2              |
-+------------+--------+-------------+-------+---------+--------------+------------------+
-| random16   | 50     |             | 7     | 2       | 8.4          | 6.0              |
-+------------+--------+-------------+-------+---------+--------------+------------------+
-| fractal    | 512    |             | 2     | 2       | 17.7         | 14               |
-+------------+--------+-------------+-------+---------+--------------+------------------+
-| o3         | 4096   | 1.4         | 3     | 2       | 68.6         | 53.4             |
-+------------+--------+-------------+-------+---------+--------------+------------------+
 
 Contributions
 ----------------
