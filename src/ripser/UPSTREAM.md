@@ -37,7 +37,7 @@ in `f831bce` (0.6.2), but never took effect until it was fixed during this sync.
   ([`fd53851`](https://github.com/Ripser/ripser/commit/fd53851)) and the
   `hash_map`/`hash` aliases
   ([`9b7f0a3`](https://github.com/Ripser/ripser/commit/9b7f0a3)). We keep our
-  own robinhood setup (local modification 7).
+  own `hash_map` class and always use `std::hash` (local modification 7).
 - Command-line-only changes like `473e510`,
   `5d41b60`, `a76214f`, `cc57969`, `f9e2039`. See local modification 1.
 
@@ -69,9 +69,11 @@ Hopefully this helps the next person as we try to keep track of modifications we
    `ripser<compressed_lower_distance_matrix>` and
    `ripser<sparse_distance_matrix>` in full, because MSVC rejects the plain
    `ripser` that upstream uses there.
-7. **Optional robinhood hash map** (`USE_ROBINHOOD_HASHMAP`, using
-   `robin_hood::hash`), enabled when a `robinhood/` checkout is present at
-   build time.
+7. **No robinhood hash map.** Upstream can use robin_hood
+   (`USE_ROBINHOOD_HASHMAP`); we always use `std::unordered_map` and
+   `std::hash`. Since apparent pairs, the pivot map gets so few lookups that
+   robinhood was worth at most 1.7% on our benchmarks, so it was removed
+   (#247). Wheels up to 0.7.1 were built with it.
 8. The whole file was reformatted, so plain diffs against
    upstream are mostly noise. Run both through the same clang-format style
    before comparing or merging (see "Checking a sync").
@@ -99,8 +101,7 @@ against outputs saved from a known-good build
 check the differences, then regenerate with
 `python -m tests.generate_reference_outputs`.
 
-`benchmarks/` has the speed benchmarks (see `benchmarks/README.md`). Run them
-with robinhood, as the wheels are built.
+`benchmarks/` has the speed benchmarks (see `benchmarks/README.md`).
 
 To compare with upstream, format the upstream `ripser.cpp` at the synced
 commit, the one at the new commit and ours with this clang-format style. Then
